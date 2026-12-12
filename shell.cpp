@@ -1,16 +1,45 @@
 #include <iostream>
 #include <string>
-#include <vector>
-#include <map>
-#include <functional>
-#include <sstream>
+#include <vector>        
+#include <map>          // to store commands as a pair, string for name and function for functionality
+#include <functional>   // to write functions as values function<>
+#include <sstream>      // stringstream
+#include <cstdlib>      // getenv
+#include <filesystem>   // is_regular_file
+#include <unistd.h>     // access (Linux/macOS only)
 
 using namespace std;
+namespace fs = std::filesystem;
+
+map<string, function<void(const vector<string>&)>> commands;
+
+// Returns the full path of the program, or "" if it isn't found
+string findInPath(const string& name) {
+    const char* pathEnv = getenv("PATH");
+    if (pathEnv == nullptr) return "";   // PATH isn't set at all
+
+    stringstream ss(pathEnv);
+    string dir;
+    while (getline(ss, dir, ':')) {      // split at ':' instead of spaces
+        if (dir.empty()) continue;
+        string full = dir + "/" + name;  // e.g. "/usr/bin" + "/" + "ls"
+
+        error_code ec;                   // stops is_regular_file from crashing on odd folders
+        if (fs::is_regular_file(full, ec) && access(full.c_str(), X_OK) == 0) {
+            return full;                 // found it, and it's runnable
+        }
+    }
+    return "";
+}
 
 // Each command is its own small function.
 // It receives the words the user typed (args[0] is the command name).
 void cmdHelp(const vector<string>& args) {
-    cout << "Commands: help, echo, add, exit\n";
+    cout << "Commands:\n";
+    for (const auto& entry : commands) {
+      cout << " " << entry.first << "\n";
+    }
+    cout << " exit\n";
 }
 
 void cmdEcho(const vector<string>& args) {
@@ -27,6 +56,28 @@ void cmdAdd(const vector<string>& args) {
     cout << stoi(args[1]) + stoi(args[2]) << "\n";
 }
 
+
+void cmdType(const vector<string>& args) {
+    if (args.size() < 2) {
+        cout << "usage: type <command>\n";
+        return;
+    }
+    // Lets "type echo add help" check several names at once
+    for (size_t i = 1; i < args.size(); i++) {
+        const string& name = args[i];
+        if (name == "exit" || commands.find(name) != commands.end()) {
+          cout << name << " is a shell builtin\n";
+        } else {
+            string path = findInPath(name);
+            if (!path.empty()) {
+              cout << name << " is " << path << "\n";
+            } else {
+              cout << name << ": not found\n";
+            }
+          } 
+    }
+}
+
 // Split a line like "echo hello world" into {"echo", "hello", "world"}
 vector<string> splitWords(const string& line) {
     vector<string> words;
@@ -38,11 +89,10 @@ vector<string> splitWords(const string& line) {
 
 int main() {
     // The command table: name -> function
-    map<string, function<void(const vector<string>&)>> commands = {
-        {"help", cmdHelp},
-        {"echo", cmdEcho},
-        {"add",  cmdAdd},
-    };
+    commands["help"] = cmdHelp;
+    commands["echo"] = cmdEcho;
+    commands["add"] = cmdAdd;
+    commands["type"] = cmdType;
 
     string line;
     while (true) {
