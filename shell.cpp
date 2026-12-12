@@ -130,6 +130,24 @@ void cmdPwd(const vector<string>& args) {
   cout << fs::current_path().string() << '\n';
 }
 
+void prompt() {
+  const char* getenvHome = getenv("HOME");
+  const char* getenvUserName = getenv("LOGNAME");
+  string path = fs::current_path().string();
+
+  if (getenvHome == nullptr || getenvUserName == nullptr) {
+    cout << "prompt: ";
+    return;
+  }
+
+  string homePath = getenvHome;
+
+  if (path.substr(0, homePath.length()) == homePath) {
+    path = "~" + path.substr(homePath.length());
+  }
+  cout << "$" << getenvUserName << " " << path << "> ";
+}
+
 // Split a line like "echo hello world" into {"echo", "hello", "world"}
 vector<string> splitWords(const string& line) {
     vector<string> words;
@@ -150,7 +168,7 @@ int main() {
 
     string line;
     while (true) {
-        cout << "$Shell " << fs::current_path().string() << "> ";
+        prompt();
         if (!getline(cin, line)) break;      // Ctrl+D / end of input
 
         vector<string> args = splitWords(line);
