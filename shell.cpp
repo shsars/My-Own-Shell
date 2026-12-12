@@ -39,6 +39,7 @@ string findInPath(const string& name) {
   return "";
 }
 
+
 void executeCmds(const vector<string>& args) {
   string path = findInPath(args[0]);
   if (path != "") {
@@ -46,7 +47,6 @@ void executeCmds(const vector<string>& args) {
     for (size_t i = 0; i < args.size(); i++) {
       exc += args[i] + " ";
     }
-    cout << "[debug] running: '" << exc << "'\n";
     system(exc.c_str());
   } else {
     cout << args[0] << ": command not found\n";
@@ -100,6 +100,36 @@ void cmdType(const vector<string>& args) {
     }
 }
 
+void cmdCd(const vector<string>& args) {
+  error_code ec;
+  string target;
+  const char* pathEnv = getenv("HOME");
+
+  if (args.size() > 1) {
+    target = args[1];
+    if (args[1][0] == '~') {
+      if (pathEnv == nullptr) {
+        cout << "cd: HOME not set\n";
+        return;
+      }
+      target = pathEnv + args[1].substr(1);
+    }
+  }
+  else {
+    if (pathEnv == nullptr) {
+      cout << "cd: HOME not set\n";
+      return;
+    }
+    target = pathEnv;
+  }
+  fs::current_path(target, ec);
+  if (ec) cout << "cd: " << target << ": " << ec.message() << "\n";
+}
+
+void cmdPwd(const vector<string>& args) {
+  cout << fs::current_path().string() << '\n';
+}
+
 // Split a line like "echo hello world" into {"echo", "hello", "world"}
 vector<string> splitWords(const string& line) {
     vector<string> words;
@@ -115,10 +145,12 @@ int main() {
     commands["echo"] = cmdEcho;
     commands["add"] = cmdAdd;
     commands["type"] = cmdType;
+    commands["pwd"] = cmdPwd;
+    commands["cd"] = cmdCd;
 
     string line;
     while (true) {
-        cout << "$Shell> ";
+        cout << "$Shell " << fs::current_path().string() << "> ";
         if (!getline(cin, line)) break;      // Ctrl+D / end of input
 
         vector<string> args = splitWords(line);
