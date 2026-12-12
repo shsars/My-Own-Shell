@@ -15,6 +15,9 @@ map<string, function<void(const vector<string>&)>> commands;
 
 // Returns the full path of the program, or "" if it isn't found
 string findInPath(const string& name) {
+  error_code ec; 
+
+  if (name.find('/') == string::npos) {
     const char* pathEnv = getenv("PATH");
     if (pathEnv == nullptr) return "";   // PATH isn't set at all
 
@@ -24,12 +27,16 @@ string findInPath(const string& name) {
         if (dir.empty()) continue;
         string full = dir + "/" + name;  // e.g. "/usr/bin" + "/" + "ls"
 
-        error_code ec;                   // stops is_regular_file from crashing on odd folders
         if (fs::is_regular_file(full, ec) && access(full.c_str(), X_OK) == 0) {
             return full;                 // found it, and it's runnable
         }
     }
-    return "";
+  } else {
+        if (fs::is_regular_file(name, ec) && access(name.c_str(), X_OK) == 0) {
+          return name;
+        }
+    }
+  return "";
 }
 
 void executeCmds(const vector<string>& args) {
@@ -111,7 +118,7 @@ int main() {
 
     string line;
     while (true) {
-        cout << "myshell> ";
+        cout << "$Shell> ";
         if (!getline(cin, line)) break;      // Ctrl+D / end of input
 
         vector<string> args = splitWords(line);
