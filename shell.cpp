@@ -32,6 +32,21 @@ string findInPath(const string& name) {
     return "";
 }
 
+void executeCmds(const vector<string>& args) {
+  string path = findInPath(args[0]);
+  if (path != "") {
+    string exc;
+    for (size_t i = 0; i < args.size(); i++) {
+      exc += args[i] + " ";
+    }
+    cout << "[debug] running: '" << exc << "'\n";
+    system(exc.c_str());
+  } else {
+    cout << args[0] << ": command not found\n";
+  }
+  return;
+}
+
 // Each command is its own small function.
 // It receives the words the user typed (args[0] is the command name).
 void cmdHelp(const vector<string>& args) {
@@ -107,7 +122,7 @@ int main() {
         if (it != commands.end()) {
             it->second(args);                // run the command
         } else {
-            cout << args[0] << ": command not found\n";
+          executeCmds(args);
         }
     }
 }
