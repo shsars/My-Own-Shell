@@ -130,9 +130,15 @@ void cmdPwd(const vector<string>& args) {
 }
 
 void prompt() {
+  char buffer[256];
   const char* home = getenv("HOME");
   const char* userName = getenv("LOGNAME");
   string path = fs::current_path().string();
+  string host;
+
+  if (gethostname(buffer, sizeof(buffer)) == 0) {
+    host = buffer;
+  }
 
   if (home == nullptr || userName == nullptr) {
     cout << "prompt: ";
@@ -144,7 +150,7 @@ void prompt() {
   if (path.substr(0, homePath.length()) == homePath) {
     path = "~" + path.substr(homePath.length());
   }
-  cout << "$" << userName << " " << path << "> ";
+  cout << "$" << userName << "@" << host << " " << path << "> ";
 }
 
 // Split a line like "echo hello world" into {"echo", "hello", "world"}
