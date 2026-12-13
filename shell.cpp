@@ -24,18 +24,18 @@ string findInPath(const string& name) {
     stringstream ss(pathEnv);
     string dir;
     while (getline(ss, dir, ':')) {      // split at ':' instead of spaces
-        if (dir.empty()) continue;
-        string full = dir + "/" + name;  // e.g. "/usr/bin" + "/" + "ls"
+      if (dir.empty()) continue;
+      string full = dir + "/" + name;  // e.g. "/usr/bin" + "/" + "ls"
 
-        if (fs::is_regular_file(full, ec) && access(full.c_str(), X_OK) == 0) {
-            return full;                 // found it, and it's runnable
-        }
+      if (fs::is_regular_file(full, ec) && access(full.c_str(), X_OK) == 0) {
+        return full;                 // found it, and it's runnable
+      }
     }
   } else {
-        if (fs::is_regular_file(name, ec) && access(name.c_str(), X_OK) == 0) {
-          return name;
-        }
+    if (fs::is_regular_file(name, ec) && access(name.c_str(), X_OK) == 0) {
+      return name;
     }
+  }
   return "";
 }
 
@@ -51,53 +51,52 @@ void executeCmds(const vector<string>& args) {
   } else {
     cout << args[0] << ": command not found\n";
   }
-  return;
 }
 
 // Each command is its own small function.
 // It receives the words the user typed (args[0] is the command name).
 void cmdHelp(const vector<string>& args) {
-    cout << "Commands:\n";
-    for (const auto& entry : commands) {
-      cout << " " << entry.first << "\n";
-    }
-    cout << " exit\n";
+  cout << "Commands:\n";
+  for (const auto& entry : commands) {
+    cout << " " << entry.first << "\n";
+  }
+  cout << " exit\n";
 }
 
 void cmdEcho(const vector<string>& args) {
-    for (size_t i = 1; i < args.size(); i++)
-        cout << args[i] << " ";
-    cout << "\n";
+  for (size_t i = 1; i < args.size(); i++)
+    cout << args[i] << " ";
+  cout << "\n";
 }
 
 void cmdAdd(const vector<string>& args) {
-    if (args.size() != 3) {
-        cout << "usage: add <a> <b>\n";
-        return;
-    }
-    cout << stoi(args[1]) + stoi(args[2]) << "\n";
+  if (args.size() != 3) {
+    cout << "usage: add <a> <b>\n";
+    return;
+  }
+  cout << stoi(args[1]) + stoi(args[2]) << "\n";
 }
 
 
 void cmdType(const vector<string>& args) {
-    if (args.size() < 2) {
-        cout << "usage: type <command>\n";
-        return;
-    }
-    // Lets "type echo add help" check several names at once
-    for (size_t i = 1; i < args.size(); i++) {
-        const string& name = args[i];
-        if (name == "exit" || commands.find(name) != commands.end()) {
-          cout << name << " is a shell builtin\n";
-        } else {
-            string path = findInPath(name);
-            if (!path.empty()) {
-              cout << name << " is " << path << "\n";
-            } else {
-              cout << name << ": not found\n";
-            }
-          } 
-    }
+  if (args.size() < 2) {
+    cout << "usage: type <command>\n";
+    return;
+  }
+  // Lets "type echo add help" check several names at once
+  for (size_t i = 1; i < args.size(); i++) {
+    const string& name = args[i];
+    if (name == "exit" || commands.find(name) != commands.end()) {
+      cout << name << " is a shell builtin\n";
+    } else {
+      string path = findInPath(name);
+      if (!path.empty()) {
+        cout << name << " is " << path << "\n";
+      } else {
+        cout << name << ": not found\n";
+      }
+    } 
+  }
 }
 
 void cmdCd(const vector<string>& args) {
@@ -131,55 +130,79 @@ void cmdPwd(const vector<string>& args) {
 }
 
 void prompt() {
-  const char* getenvHome = getenv("HOME");
-  const char* getenvUserName = getenv("LOGNAME");
+  const char* home = getenv("HOME");
+  const char* userName = getenv("LOGNAME");
   string path = fs::current_path().string();
 
-  if (getenvHome == nullptr || getenvUserName == nullptr) {
+  if (home == nullptr || userName == nullptr) {
     cout << "prompt: ";
     return;
   }
 
-  string homePath = getenvHome;
+  string homePath = home;
 
   if (path.substr(0, homePath.length()) == homePath) {
     path = "~" + path.substr(homePath.length());
   }
-  cout << "$" << getenvUserName << " " << path << "> ";
+  cout << "$" << userName << " " << path << "> ";
 }
 
 // Split a line like "echo hello world" into {"echo", "hello", "world"}
 vector<string> splitWords(const string& line) {
-    vector<string> words;
-    stringstream ss(line);
-    string w;
-    while (ss >> w) words.push_back(w);
-    return words;
+  vector<string> words;
+  string current;
+  char inQuotes = '\0';
+
+  for (char c : line) {
+    if (c == '\'' || c == '\"') {
+      if (inQuotes == '\0') {
+        inQuotes = c;
+      } else if (inQuotes == c){
+        inQuotes = '\0';
+      }
+      else {
+        current += c;
+      }
+    } else if (c == ' ' && inQuotes == '\0') {
+      if (!current.empty()) {
+        words.push_back(current);
+        current = "";
+      }
+    } else {
+      current += c;
+    }
+  }
+
+  if (!current.empty()) {
+    words.push_back(current);
+  }
+
+  return words;
 }
 
 int main() {
-    // The command table: name -> function
-    commands["help"] = cmdHelp;
-    commands["echo"] = cmdEcho;
-    commands["add"] = cmdAdd;
-    commands["type"] = cmdType;
-    commands["pwd"] = cmdPwd;
-    commands["cd"] = cmdCd;
+  // The command table: name -> function
+  commands["help"] = cmdHelp;
+  commands["echo"] = cmdEcho;
+  commands["add"] = cmdAdd;
+  commands["type"] = cmdType;
+  commands["pwd"] = cmdPwd;
+  commands["cd"] = cmdCd;
+  string line;
 
-    string line;
-    while (true) {
-        prompt();
-        if (!getline(cin, line)) break;      // Ctrl+D / end of input
+  while (true) {
+    prompt();
+    if (!getline(cin, line)) break;      // Ctrl+D / end of input
 
-        vector<string> args = splitWords(line);
-        if (args.empty()) continue;          // user just pressed Enter
-        if (args[0] == "exit") break;
+    vector<string> args = splitWords(line);
+    if (args.empty()) continue;          // user just pressed Enter
+    if (args[0] == "exit") break;
 
-        auto it = commands.find(args[0]);
-        if (it != commands.end()) {
-            it->second(args);                // run the command
-        } else {
-          executeCmds(args);
-        }
+    auto it = commands.find(args[0]);
+    if (it != commands.end()) {
+      it->second(args);                // run the command
+    } else {
+      executeCmds(args);
     }
+  }
 }
