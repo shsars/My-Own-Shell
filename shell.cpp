@@ -56,17 +56,26 @@ void executeCmds(const vector<string> &args) {
 
   vector<string> cmdArgs;
   string outFile;
+  string inFile;
   bool append;
 
   for (size_t i = 0; i < args.size(); i++) {
     if (args[i] == ">" || args[i] == ">>") {
       if (i + 1 >= args.size()) {
-        cout << "syntax error: expected a file name after >\n";
+        cout << "syntax error: expected a file name after " << args[i] << "\n";
         return;
       }
       outFile = args[i + 1];
       append = (args[i] == ">>");
       i++; // skip the file name
+    } else if (args[i] == "<" || args[i] == "<<") {
+      if (i + 1 >= args.size()) {
+        cout << "open: No such file or directory\n";
+        return;
+      }
+      inFile = args[i + 1];
+      i++;
+
     } else {
       cmdArgs.push_back(args[i]);
     }
@@ -92,6 +101,18 @@ void executeCmds(const vector<string> &args) {
       dup2(fd, 1); // 1 (stdout) now goes to the file
       close(fd);   // no longer needed
     }
+
+    if (!inFile.empty()) {
+      int flags = O_RDONLY;
+      int fd = open(inFile.c_str(), flags, 0644);
+      if (fd == -1) {
+        perror("open");
+        _exit(1);
+      }
+      dup2(fd, 0); // 1 (stdout) now goes to the file
+      close(fd);   // no longer needed
+    }
+
     execv(path.c_str(), argv.data());
     perror("execv"); // only runs if execv failed
     _exit(127);
@@ -204,7 +225,8 @@ void prompt() {
   if (path == homePath || path.find(homePath + "/") == 0) {
     path = "~" + path.substr(homePath.length());
   }
-  cout << "$" << userName << "@" << host << " " << path << "> ";
+  cout << "\033[32m" << "[" << userName << "@" << host << " " << path << "]$ "
+       << "\033[0m";
 }
 
 int main() {
@@ -222,7 +244,13 @@ int main() {
     if (!getline(cin, line))
       break; // Ctrl+D / end of input
 
-    vector<string> args = splitWords(line);
+    vector<string> args;
+    try {
+      args = splitWords(line);
+    } catch (const invalid_argument &e) {
+      cout << "syntax error: " << e.what() << "\n";
+      continue; // back to the prompt
+    }
     if (args.empty())
       continue; // user just pressed Enter
     if (args[0] == "exit")
