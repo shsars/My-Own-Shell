@@ -1,6 +1,7 @@
 #include "parser.h"
 #include <cstdio>
-#include <cstdlib>    // getenv
+#include <cstdlib> // getenv
+#include <fcntl.h>
 #include <filesystem> // is_regular_file
 #include <functional> // to write functions as values function<>
 #include <iostream>
@@ -49,12 +50,30 @@ string findInPath(const string &name) {
 void executeCmds(const vector<string> &args) {
   string path = findInPath(args[0]);
   if (path.empty()) {
-    cout << "command not found\n";
+    cout << args[0] << " command not found\n";
     return;
   }
 
+  vector<string> cmdArgs;
+  string outFile;
+  bool append;
+
+  for (size_t i = 0; i < args.size(); i++) {
+    if (args[i] == ">" || args[i] == ">>") {
+      if (i + 1 >= args.size()) {
+        cout << "syntax error: expected a file name after >\n";
+        return;
+      }
+      outFile = args[i + 1];
+      append = (args[i] == ">>");
+      i++; // skip the file name
+    } else {
+      cmdArgs.push_back(args[i]);
+    }
+  }
+
   vector<char *> argv;
-  for (const string &a : args)
+  for (const string &a : cmdArgs)
     argv.push_back(const_cast<char *>(a.c_str()));
   argv.push_back(nullptr);
 
@@ -62,6 +81,17 @@ void executeCmds(const vector<string> &args) {
   pid_t pid = fork();
 
   if (pid == 0) {
+    if (!outFile.empty()) {
+      int flags = O_WRONLY | O_CREAT;
+      flags |= (append ? O_APPEND : O_TRUNC);
+      int fd = open(outFile.c_str(), flags, 0644);
+      if (fd == -1) {
+        perror("open");
+        _exit(1);
+      }
+      dup2(fd, 1); // 1 (stdout) now goes to the file
+      close(fd);   // no longer needed
+    }
     execv(path.c_str(), argv.data());
     perror("execv"); // only runs if execv failed
     _exit(127);
@@ -70,16 +100,6 @@ void executeCmds(const vector<string> &args) {
   } else {
     perror("fork"); // fork failed
   }
-  /*string path = findInPath(args[0]);
-  if (path != "") {
-    string exc;
-    for (size_t i = 0; i < args.size(); i++) {
-      exc += args[i] + " ";
-    }
-    system(exc.c_str());
-  } else {
-    cout << args[0] << ": command not found\n";
-  }*/
 }
 
 // Each command is its own small function.
