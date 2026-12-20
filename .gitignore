@@ -69,3 +69,7 @@ Testing/
 
 #Script test files
 HelloWorld.cpp
+shell
+test
+tests
+build/
