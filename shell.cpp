@@ -1,3 +1,4 @@
+#include "parser.h"
 #include <cstdio>
 #include <cstdlib>    // getenv
 #include <filesystem> // is_regular_file
@@ -184,38 +185,6 @@ void prompt() {
     path = "~" + path.substr(homePath.length());
   }
   cout << "$" << userName << "@" << host << " " << path << "> ";
-}
-
-// Split a line like "echo hello world" into {"echo", "hello", "world"}
-vector<string> splitWords(const string &line) {
-  vector<string> words;
-  string current;
-  char inQuotes = '\0';
-
-  for (char c : line) {
-    if (c == '\'' || c == '\"') {
-      if (inQuotes == '\0') {
-        inQuotes = c;
-      } else if (inQuotes == c) {
-        inQuotes = '\0';
-      } else {
-        current += c;
-      }
-    } else if (c == ' ' && inQuotes == '\0') {
-      if (!current.empty()) {
-        words.push_back(current);
-        current = "";
-      }
-    } else {
-      current += c;
-    }
-  }
-
-  if (!current.empty()) {
-    words.push_back(current);
-  }
-
-  return words;
 }
 
 int main() {
