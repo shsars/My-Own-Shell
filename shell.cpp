@@ -16,6 +16,13 @@
 using namespace std;
 namespace fs = std::filesystem;
 
+struct Command {
+  vector<string> args;
+  string inFile;
+  string outFile;
+  bool append = false; // give it a starting value
+};
+
 map<string, function<void(const vector<string> &)>> commands;
 
 // Returns the full path of the program, or "" if it isn't found
@@ -48,79 +55,123 @@ string findInPath(const string &name) {
 
 // Runs executeables
 void executeCmds(const vector<string> &args) {
-  string path = findInPath(args[0]);
-  if (path.empty()) {
-    cout << args[0] << " command not found\n";
+
+  vector<Command> cmds(1);
+
+  for (size_t j = 0; j < args.size(); j++) {
+    if (args[j] == "|") {
+      if (cmds.back().args.empty()) {
+        cout << "syntax error near |\n";
+        return;
+      }
+      cmds.push_back(Command{}); // start the next command
+    } else if (args[j] == ">" || args[j] == ">>") {
+      if (j + 1 >= args.size()) {
+        cout << "syntax error: expected a file name after " << args[j] << "\n";
+        return;
+      }
+      cmds.back().outFile = args[j + 1];
+      cmds.back().append = (args[j] == ">>");
+      j++;
+    } else if (args[j] == "<") {
+      if (j + 1 >= args.size()) {
+        cout << "syntax error: expected a file name after " << args[j] << "\n";
+        return;
+      }
+      cmds.back().inFile = args[j + 1];
+      j++;
+    } else {
+      cmds.back().args.push_back(args[j]);
+    }
+  }
+
+  if (cmds.back().args.empty()) {
+    cout << "syntax error near |\n";
     return;
   }
 
-  vector<string> cmdArgs;
-  string outFile;
-  string inFile;
-  bool append;
-
-  for (size_t i = 0; i < args.size(); i++) {
-    if (args[i] == ">" || args[i] == ">>") {
-      if (i + 1 >= args.size()) {
-        cout << "syntax error: expected a file name after " << args[i] << "\n";
-        return;
-      }
-      outFile = args[i + 1];
-      append = (args[i] == ">>");
-      i++; // skip the file name
-    } else if (args[i] == "<" || args[i] == "<<") {
-      if (i + 1 >= args.size()) {
-        cout << "open: No such file or directory\n";
-        return;
-      }
-      inFile = args[i + 1];
-      i++;
-
-    } else {
-      cmdArgs.push_back(args[i]);
+  for (const Command &c : cmds) {
+    if (findInPath(c.args[0]).empty()) {
+      cout << c.args[0] << ": command not found\n";
+      return;
     }
   }
 
-  vector<char *> argv;
-  for (const string &a : cmdArgs)
-    argv.push_back(const_cast<char *>(a.c_str()));
-  argv.push_back(nullptr);
+  int prevRead = -1;
+  vector<pid_t> pids;
 
-  cout.flush();
-  pid_t pid = fork();
+  for (size_t i = 0; i < cmds.size(); i++) {
+    bool last = (i == cmds.size() - 1);
+    int fds[2];
 
-  if (pid == 0) {
-    if (!outFile.empty()) {
-      int flags = O_WRONLY | O_CREAT;
-      flags |= (append ? O_APPEND : O_TRUNC);
-      int fd = open(outFile.c_str(), flags, 0644);
-      if (fd == -1) {
-        perror("open");
-        _exit(1);
-      }
-      dup2(fd, 1); // 1 (stdout) now goes to the file
-      close(fd);   // no longer needed
+    if (!last && pipe(fds) == -1) {
+      perror("pipe");
+      return;
     }
 
-    if (!inFile.empty()) {
-      int flags = O_RDONLY;
-      int fd = open(inFile.c_str(), flags, 0644);
-      if (fd == -1) {
-        perror("open");
-        _exit(1);
-      }
-      dup2(fd, 0); // 1 (stdout) now goes to the file
-      close(fd);   // no longer needed
+    cout.flush();
+    pid_t pid = fork();
+
+    if (pid == -1) {
+      perror("fork");
+      break; // stop starting more, but still wait below
     }
 
-    execv(path.c_str(), argv.data());
-    perror("execv"); // only runs if execv failed
-    _exit(127);
-  } else if (pid > 0) {
-    waitpid(pid, nullptr, 0);
-  } else {
-    perror("fork"); // fork failed
+    if (pid == 0) { // child
+      if (prevRead != -1) {
+        dup2(prevRead, 0); // stdin from the previous pipe
+        close(prevRead);
+      }
+      if (!last) {
+        dup2(fds[1], 1); // stdout into the new pipe
+        close(fds[0]);
+        close(fds[1]);
+      }
+
+      if (!cmds[i].outFile.empty()) {
+        int flags = O_WRONLY | O_CREAT;
+        flags |= (cmds[i].append ? O_APPEND : O_TRUNC);
+        int fd = open(cmds[i].outFile.c_str(), flags, 0644);
+        if (fd == -1) {
+          perror(cmds[i].outFile.c_str());
+          _exit(1);
+        }
+        dup2(fd, 1); // 1 (stdout) now goes to the file
+        close(fd);   // no longer needed
+      }
+
+      if (!cmds[i].inFile.empty()) {
+        int flags = O_RDONLY;
+        int fd = open(cmds[i].inFile.c_str(), flags, 0644);
+        if (fd == -1) {
+          perror(cmds[i].inFile.c_str());
+          _exit(1);
+        }
+        dup2(fd, 0); // 0 (stdin) now goes to the file
+        close(fd);   // no longer needed
+      }
+      vector<char *> argv;
+      for (const string &a : cmds[i].args)
+        argv.push_back(const_cast<char *>(a.c_str()));
+      argv.push_back(nullptr);
+
+      string path = findInPath(cmds[i].args[0]);
+      execv(path.c_str(), argv.data());
+      perror("execv");
+      _exit(127);
+    } // end of child
+
+    // parent
+    pids.push_back(pid);
+    if (prevRead != -1)
+      close(prevRead); // the child has its own copy now
+    if (!last) {
+      close(fds[1]);     // the parent never writes
+      prevRead = fds[0]; // the next command reads this
+    }
   }
+  for (pid_t p : pids)
+    waitpid(p, nullptr, 0);
 }
 
 // Each command is its own small function.
