@@ -3,8 +3,8 @@
 #include <vector>
 using namespace std;
 
-vector<string> splitWords(const std::string &line) {
-  vector<string> words;
+vector<Token> splitWords(const std::string &line) {
+  vector<Token> words;
   string current;
   char inQuotes = '\0';
   bool hasWord = false;
@@ -25,13 +25,13 @@ vector<string> splitWords(const std::string &line) {
       }
     } else if ((c == ' ' || c == '\t') && inQuotes == '\0') {
       if (hasWord) {
-        words.push_back(current);
+        words.push_back({current, false});
         current = "";
         hasWord = false;
       }
     } else if (isOp && inQuotes == '\0') {
       if (hasWord) { // end the word before the operator
-        words.push_back(current);
+        words.push_back({current, false});
         current = "";
         hasWord = false;
       }
@@ -40,7 +40,7 @@ vector<string> splitWords(const std::string &line) {
         op += c; // >> || &&
         i++;     // skip the second character
       }
-      words.push_back(op);
+      words.push_back({op, true});
     } else {
       current += c;
       hasWord = true;
@@ -50,7 +50,7 @@ vector<string> splitWords(const std::string &line) {
     throw invalid_argument("unclosed quote");
 
   if (hasWord) {
-    words.push_back(current);
+    words.push_back({current, false});
   }
 
   return words;

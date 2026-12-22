@@ -2,4 +2,9 @@
 #include <string>
 #include <vector>
 
-std::vector<std::string> splitWords(const std::string &line);
+struct Token {
+  std::string text;
+  bool isOperator;
+};
+
+std::vector<Token> splitWords(const std::string &line);

@@ -56,46 +56,55 @@ string findInPath(const string &name) {
   return "";
 }
 
-void expandTilde(vector<string> &args) {
+void expandTilde(vector<Token> &args) {
   const char *home = getenv("HOME");
   if (home == nullptr) {
     return;
   }
 
-  for (string &a : args) {
-    if (a == "~" || a.rfind("~/", 0) == 0)
-      a = home + a.substr(1);
+  for (size_t i = 0; i < args.size(); i++) {
+    if (args[i].text == "~" || args[i].text.rfind("~/", 0) == 0)
+      args[i].text = home + args[i].text.substr(1);
   }
 }
 
-// Runs executeables
-void executeCmds(const vector<string> &args) {
-  vector<Command> cmds(1);
+vector<string> toStrings(const vector<Token> &tokens) {
+  vector<string> result;
+  for (const Token &t : tokens)
+    result.push_back(t.text);
+  return result;
+}
 
+// Runs executeables
+void executeCmds(const vector<Token> &args) {
+  vector<Command> cmds(1);
   for (size_t j = 0; j < args.size(); j++) {
-    if (args[j] == "|") {
+    const string &text = args[j].text;
+    bool isOp = args[j].isOperator;
+
+    if (isOp && text == "|") {
       if (cmds.back().args.empty()) {
         cout << "syntax error near |\n";
         return;
       }
       cmds.push_back(Command{}); // start the next command
-    } else if (args[j] == ">" || args[j] == ">>") {
+    } else if (isOp && (text == ">" || text == ">>")) {
       if (j + 1 >= args.size()) {
-        cout << "syntax error: expected a file name after " << args[j] << "\n";
+        cout << "syntax error: expected a file name after " << text << "\n";
         return;
       }
-      cmds.back().outFile = args[j + 1];
-      cmds.back().append = (args[j] == ">>");
+      cmds.back().outFile = args[j + 1].text;
+      cmds.back().append = (text == ">>");
       j++;
-    } else if (args[j] == "<") {
+    } else if (isOp && text == "<") {
       if (j + 1 >= args.size()) {
-        cout << "syntax error: expected a file name after " << args[j] << "\n";
+        cout << "syntax error: expected a file name after " << text << "\n";
         return;
       }
-      cmds.back().inFile = args[j + 1];
+      cmds.back().inFile = args[j + 1].text;
       j++;
     } else {
-      cmds.back().args.push_back(args[j]);
+      cmds.back().args.push_back(text);
     }
   }
 
@@ -343,7 +352,7 @@ int main() {
     if (!getline(cin, line))
       break; // Ctrl+D / end of input
 
-    vector<string> args;
+    vector<Token> args;
     try {
       args = splitWords(line);
     } catch (const invalid_argument &e) {
@@ -359,12 +368,12 @@ int main() {
 
     if (args.empty())
       continue; // user just pressed Enter
-    if (args[0] == "exit")
+    if (args[0].text == "exit")
       break;
 
-    auto it = commands.find(args[0]);
+    auto it = commands.find(args[0].text);
     if (it != commands.end()) {
-      it->second(args); // run the command
+      it->second(toStrings(args)); // run the command
     } else {
       executeCmds(args);
     }

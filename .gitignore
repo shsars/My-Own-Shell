@@ -73,3 +73,5 @@ shell
 test
 tests
 build/
+test_shell
+.shellHistory
