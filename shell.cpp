@@ -1,4 +1,5 @@
 #include "parser.h"
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib> // getenv
 #include <fcntl.h>
@@ -55,9 +56,20 @@ string findInPath(const string &name) {
   return "";
 }
 
+void expandTilde(vector<string> &args) {
+  const char *home = getenv("HOME");
+  if (home == nullptr) {
+    return;
+  }
+
+  for (string &a : args) {
+    if (a == "~" || a.rfind("~/", 0) == 0)
+      a = home + a.substr(1);
+  }
+}
+
 // Runs executeables
 void executeCmds(const vector<string> &args) {
-
   vector<Command> cmds(1);
 
   for (size_t j = 0; j < args.size(); j++) {
@@ -338,6 +350,8 @@ int main() {
       cout << "syntax error: " << e.what() << "\n";
       continue; // back to the prompt
     }
+
+    expandTilde(args);
 
     if (!line.empty()) {
       saveHistory(line);
