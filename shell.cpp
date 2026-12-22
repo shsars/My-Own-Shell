@@ -3,9 +3,11 @@
 #include <cstdlib> // getenv
 #include <fcntl.h>
 #include <filesystem> // is_regular_file
+#include <fstream>
 #include <functional> // to write functions as values function<>
 #include <iostream>
 #include <map> // to store commands as a pair, string for name and function for functionality
+#include <ostream>
 #include <sstream> // stringstream
 #include <string>
 #include <sys/wait.h>
@@ -254,6 +256,37 @@ void cmdPwd(const vector<string> &args) {
   cout << fs::current_path(ec).string() << '\n';
 }
 
+string historyPath() {
+  const char *home = getenv("HOME");
+  return home ? string(home) + "/.shellHistory" : ".shellHistory";
+}
+
+vector<string> history;
+void cmdHistory(const vector<string> &args) {
+  int counter = 1;
+  for (string command : history) {
+    cout << counter << " " << command << endl;
+    counter++;
+  }
+}
+
+void saveHistory(const string &command) {
+  ofstream write;
+  write.open(historyPath(), ios::app);
+  write << command << endl;
+  history.push_back(command);
+}
+
+void loadHistroy() {
+  ifstream read;
+  string line;
+  read.open(historyPath());
+  while (getline(read, line)) {
+    if (!line.empty())
+      history.push_back(line);
+  }
+}
+
 void prompt() {
   error_code ec;
   char buffer[256];
@@ -281,6 +314,8 @@ void prompt() {
 }
 
 int main() {
+  // loads history
+  loadHistroy();
   // The command table: name -> function
   commands["help"] = cmdHelp;
   commands["echo"] = cmdEcho;
@@ -288,6 +323,7 @@ int main() {
   commands["type"] = cmdType;
   commands["pwd"] = cmdPwd;
   commands["cd"] = cmdCd;
+  commands["history"] = cmdHistory;
   string line;
 
   while (true) {
@@ -302,6 +338,11 @@ int main() {
       cout << "syntax error: " << e.what() << "\n";
       continue; // back to the prompt
     }
+
+    if (!line.empty()) {
+      saveHistory(line);
+    }
+
     if (args.empty())
       continue; // user just pressed Enter
     if (args[0] == "exit")
