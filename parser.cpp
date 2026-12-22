@@ -9,7 +9,11 @@ vector<string> splitWords(const std::string &line) {
   char inQuotes = '\0';
   bool hasWord = false;
 
-  for (char c : line) {
+  for (size_t i = 0; i < line.size(); i++) {
+    char c = line[i];
+    bool isOp = (c == '|' || c == '<' || c == '>' ||
+                 (c == '&' && i + 1 < line.size() && line[i + 1] == '&'));
+
     if (c == '\'' || c == '\"') {
       if (inQuotes == '\0') {
         inQuotes = c;
@@ -19,12 +23,24 @@ vector<string> splitWords(const std::string &line) {
       } else {
         current += c;
       }
-    } else if (c == ' ' && inQuotes == '\0') {
+    } else if ((c == ' ' || c == '\t') && inQuotes == '\0') {
       if (hasWord) {
         words.push_back(current);
         current = "";
         hasWord = false;
       }
+    } else if (isOp && inQuotes == '\0') {
+      if (hasWord) { // end the word before the operator
+        words.push_back(current);
+        current = "";
+        hasWord = false;
+      }
+      string op(1, c); // a string holding just c
+      if (c != '<' && i + 1 < line.size() && line[i + 1] == c) {
+        op += c; // >> || &&
+        i++;     // skip the second character
+      }
+      words.push_back(op);
     } else {
       current += c;
       hasWord = true;
