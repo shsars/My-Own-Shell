@@ -1,4 +1,5 @@
 #include "parser.h"
+#include <csignal>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib> // getenv
@@ -16,6 +17,8 @@
 #include <unistd.h> // access (Linux/macOS only)
 #include <vector>
 
+volatile sig_atomic_t gotSigint = 0; // the flag
+
 using namespace std;
 namespace fs = std::filesystem;
 
@@ -27,6 +30,12 @@ struct Command {
 };
 
 map<string, function<void(const vector<string> &)>> commands;
+
+void onSigint(int sig) {
+  const char newLine[] = {'\n'};
+  write(1, newLine, 1);
+  gotSigint = 1;
+}
 
 // Returns the full path of the program, or "" if it isn't found
 string findInPath(const string &name) {
@@ -193,8 +202,10 @@ void executeCmds(const vector<Token> &args) {
       prevRead = fds[0]; // the next command reads this
     }
   }
-  for (pid_t p : pids)
-    waitpid(p, nullptr, 0);
+  for (pid_t p : pids) {
+    while (waitpid(p, nullptr, 0) == -1 && errno == EINTR) {
+    }
+  }
 }
 
 // Each command is its own small function.
@@ -335,6 +346,12 @@ void prompt() {
 }
 
 int main() {
+  struct sigaction sa = {};
+  sa.sa_handler = onSigint;
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = 0;
+  sigaction(SIGINT, &sa, nullptr);
+
   // loads history
   loadHistroy();
   // The command table: name -> function
@@ -348,9 +365,16 @@ int main() {
   string line;
 
   while (true) {
+    gotSigint = 0;
     prompt();
-    if (!getline(cin, line))
-      break; // Ctrl+D / end of input
+    if (!getline(cin, line)) {
+      if (gotSigint == 1) { // ctrl+c
+        std::cin.clear();
+        continue;
+      } else { // ctrl+d
+        break;
+      }
+    }
 
     vector<Token> args;
     try {
