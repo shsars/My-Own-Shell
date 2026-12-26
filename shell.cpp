@@ -1,3 +1,4 @@
+#include "mode.h"
 #include "parser.h"
 #include <csignal>
 #include <cstddef>
@@ -17,7 +18,8 @@
 #include <unistd.h> // access (Linux/macOS only)
 #include <vector>
 
-volatile sig_atomic_t gotSigint = 0; // the flag
+volatile sig_atomic_t gotSigint = 0; // the CTRL+C flag
+bool gotEOF;
 
 using namespace std;
 namespace fs = std::filesystem;
@@ -31,6 +33,7 @@ struct Command {
 
 map<string, function<void(const vector<string> &)>> commands;
 
+// is called by Ctrl+C
 void onSigint(int sig) {
   const char newLine[] = {'\n'};
   write(1, newLine, 1);
@@ -319,7 +322,8 @@ void loadHistroy() {
   }
 }
 
-void prompt() {
+string prompt() {
+  string promptline;
   error_code ec;
   char buffer[256];
   const char *home = getenv("HOME");
@@ -332,17 +336,17 @@ void prompt() {
   }
 
   if (home == nullptr || userName == nullptr) {
-    cout << "prompt: ";
-    return;
+    return "prompt: ";
   }
 
+  string user = userName;
   string homePath = home;
 
   if (path == homePath || path.find(homePath + "/") == 0) {
     path = "~" + path.substr(homePath.length());
   }
-  cout << "\033[32m" << "[" << userName << "@" << host << " " << path << "]$ "
-       << "\033[0m";
+  promptline = "[" + user + "@" + host + " " + path + "]$ " + "\033[0m";
+  return promptline;
 }
 
 int main() {
@@ -366,14 +370,16 @@ int main() {
 
   while (true) {
     gotSigint = 0;
-    prompt();
-    if (!getline(cin, line)) {
-      if (gotSigint == 1) { // ctrl+c
-        std::cin.clear();
-        continue;
-      } else { // ctrl+d
-        break;
-      }
+    const string promptString = prompt();
+    line = readline(promptString);
+    if (gotSigint == 1) { // ctrl+c
+      std::cin.clear();
+      continue;
+    }
+
+    if (gotEOF) {
+      cout << "\nGoodbye!\n";
+      break;
     }
 
     vector<Token> args;

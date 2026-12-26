@@ -9,7 +9,7 @@ namespace fs = std::filesystem;
 const string tmp = "/tmp/my_shell_tests"; // throwaway folder for test files
 int fails = 0;
 
-// Types `input` into the shell and returns everything it printed
+// Types `inp
 string runShell(const string &input) {
   ofstream file(tmp + "/input.txt");
   file << input << "\n";
