@@ -14,8 +14,10 @@ bool getEOF = false;
 
 void die(const char *s) {
   perror(s);
-  if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &orig_termios) == -1)
-    die("disable raw mode -> tcsetattr");
+  if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &orig_termios) == -1) {
+    perror("set");
+    exit(1);
+  }
   exit(1);
 }
 
@@ -31,7 +33,6 @@ void enableRawMode() {
   // modify terminal configuration
   struct termios raw = orig_termios;
 
-  // BKRINT -> Do not send SIGINT when pressing Ctrl-C
   // ICRNL -> Remove  translating input \r into \n
   // INPCK -> Disable pairty checking
   // ISTRIP -> Remove stripping of 8th bit of each input byte
@@ -48,7 +49,6 @@ void enableRawMode() {
   // ICANON -> Disable canonical mode, read byte-by-byte instea dof line-by-line
   // IEXTEN -> Do not wait after pressing Ctrl-V
   // ISIG => Turn off signals
-  //
   raw.c_lflag &= ~(ICANON | IEXTEN | ECHO);
 
   // Minimum number of bytes of input needed before read() can return
@@ -106,6 +106,14 @@ int readkey() {
 }
 
 std::string readline(const std::string prompt) {
+
+  if (!isatty(STDIN_FILENO)) {
+    std::string line;
+    if (!std::getline(std::cin, line))
+      gotEOF = true;
+    return line;
+  }
+
   enableRawMode();
   std::string line = "";
   signed int cursorLoc = 0;

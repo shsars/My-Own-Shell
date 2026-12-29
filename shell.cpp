@@ -378,7 +378,7 @@ int main() {
     }
 
     if (gotEOF) {
-      cout << "\nGoodbye!\n";
+      cout << "\n\nGoodbye!\n";
       break;
     }
 
@@ -398,8 +398,10 @@ int main() {
 
     if (args.empty())
       continue; // user just pressed Enter
-    if (args[0].text == "exit")
+    if (args[0].text == "exit") {
+      cout << "\nGoodbye\n";
       break;
+    }
 
     auto it = commands.find(args[0].text);
     if (it != commands.end()) {
