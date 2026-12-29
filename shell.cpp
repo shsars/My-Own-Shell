@@ -307,17 +307,13 @@ void cmdHistory(const vector<string> &args) {
 }
 
 void saveHistory(const string &command) {
-  ofstream write;
-  if (history.empty()) {
-    write.open(historyPath(), ios::app);
-    write << command << endl;
-    history.push_back(command);
-  }
 
-  if (command != history.back()) {
+  if (history.empty() || command != history.back()) {
+    ofstream write;
     write.open(historyPath(), ios::app);
     write << command << endl;
     history.push_back(command);
+    write.close();
   }
 }
 
