@@ -142,12 +142,12 @@ std::string readline(const std::string prompt) {
       }
       break;
     case ARROW_DOWN:
-      if (history.size() > (historyLoc + 1)) {
+      if (static_cast<int>(history.size()) > (historyLoc + 1)) {
         historyLoc++;
         line = history[historyLoc];
         cursorLoc = history[historyLoc].size();
 
-      } else if (history.size() == historyLoc + 1) {
+      } else if (static_cast<int>(history.size()) == historyLoc + 1) {
 
         historyLoc++;
         cursorLoc = typingLine.size();
@@ -198,7 +198,7 @@ std::string readline(const std::string prompt) {
       std::cout << "\033[" << numOfCharAfterCursor << "D";
     }
     std::cout.flush();
-    if (historyLoc == history.size()) {
+    if (historyLoc == static_cast<int>(history.size())) {
       typingLine = line;
     }
   }
