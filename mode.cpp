@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <termios.h>
 #include <unistd.h>
+#include <vector>
 
 struct termios orig_termios;
 bool getEOF = false;
@@ -116,8 +117,10 @@ std::string readline(const std::string prompt) {
 
   enableRawMode();
   std::string line = "";
+  std::string typingLine;
   signed int cursorLoc = 0;
   int typedC = 0;
+  signed int historyLoc = history.size();
 
   std::cout << '\r';
   std::cout << "\033[K";
@@ -132,8 +135,24 @@ std::string readline(const std::string prompt) {
       return line;
       break;
     case ARROW_UP:
+      if (0 <= historyLoc - 1) {
+        historyLoc--;
+        line = history[historyLoc];
+        cursorLoc = history[historyLoc].size();
+      }
       break;
     case ARROW_DOWN:
+      if (history.size() > (historyLoc + 1)) {
+        historyLoc++;
+        line = history[historyLoc];
+        cursorLoc = history[historyLoc].size();
+
+      } else if (history.size() == historyLoc + 1) {
+
+        historyLoc++;
+        cursorLoc = typingLine.size();
+        line = typingLine;
+      }
       break;
     case ARROW_LEFT:
       if (cursorLoc != 0) {
@@ -179,6 +198,9 @@ std::string readline(const std::string prompt) {
       std::cout << "\033[" << numOfCharAfterCursor << "D";
     }
     std::cout.flush();
+    if (historyLoc == history.size()) {
+      typingLine = line;
+    }
   }
   disableRawMode();
   return line;

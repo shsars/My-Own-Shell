@@ -17,6 +17,7 @@
 #include <system_error>
 #include <unistd.h> // access (Linux/macOS only)
 #include <vector>
+using namespace std;
 
 volatile sig_atomic_t gotSigint = 0; // the CTRL+C flag
 bool gotEOF;

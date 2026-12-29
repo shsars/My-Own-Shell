@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <termios.h>
 #include <unistd.h>
+#include <vector>
 
 enum ArrowKeys {
   BACKSPACE = 127,
@@ -20,6 +21,7 @@ enum ArrowKeys {
 };
 
 extern bool gotEOF;
+extern std::vector<std::string> history;
 
 void die(const char *s);
 void disableRawMode();
