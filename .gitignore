@@ -67,10 +67,6 @@ Testing/
 .cache/
 
 #Script test files
-HelloWorld.cpp
 shell
-test
-tests
 build/
-test_shell
 .shellHistory
