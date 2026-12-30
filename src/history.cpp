@@ -30,7 +30,7 @@ void saveHistory(const string &command) {
   }
 }
 
-void loadHistroy() {
+void loadHistory() {
   ifstream read;
   string line;
   read.open(historyPath());
