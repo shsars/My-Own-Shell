@@ -1,4 +1,5 @@
 #include "mode.h"
+#include "history.h"
 #include <cctype>
 #include <cerrno>
 #include <cstdio>

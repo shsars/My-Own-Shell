@@ -1,4 +1,5 @@
 #pragma once
+#include "history.h"
 #include <cerrno>
 #include <condition_variable>
 #include <cstdio>
@@ -21,8 +22,6 @@ enum ArrowKeys {
 };
 
 extern bool gotEOF;
-extern std::vector<std::string> history;
-
 void die(const char *s);
 void disableRawMode();
 void enableRawMode();
